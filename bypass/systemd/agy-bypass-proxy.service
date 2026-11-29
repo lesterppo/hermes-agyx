@@ -1,0 +1,20 @@
+[Unit]
+Description=AGY mitmproxy bypass for geo-restriction
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/mitmdump \
+  --listen-port 8085 \
+  --scripts %h/.hermes/scripts/agy_bypass.py \
+  --set block_global=false \
+  --set console_eventlog_verbosity=info
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+Environment=HOME=%h
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

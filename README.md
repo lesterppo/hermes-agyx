@@ -20,6 +20,35 @@ absent **and** a `GEMINI_API_KEY` is set.
 
 ---
 
+## Region bypass (run agy anywhere)
+
+`agy` normally refuses to start outside its supported regions with *"Your
+current account is not eligible for Antigravity, because it is not currently
+available in your location."* The `bypass/` directory ships a local mitmproxy
+addon that rewrites the Cloud Code eligibility response and serves inference
+from a plain Gemini API key — after which the CLI does chat, file context,
+multi-turn **and agentic tool use** (write/edit files, run commands) normally.
+
+```bash
+# 1. proxy dependency + addon + wrapper
+pipx install mitmproxy
+cp bypass/agy_bypass.py  ~/.hermes/scripts/agy_bypass.py
+cp bypass/agy           ~/.local/bin/agy && chmod +x ~/.local/bin/agy
+cp bypass/systemd/agy-bypass-proxy.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now agy-bypass-proxy
+
+# 2. one Gemini API key (free tier is enough)
+grep -q GEMINI_API_KEY ~/.hermes/.env || echo 'GEMINI_API_KEY=…' >> ~/.hermes/.env
+
+# 3. prove it
+bash    bypass/agy-bypass-selftest.sh      # 6 checks
+python3 bypass/agy-capability-tests.py     # 10 agentic / file-I/O cases
+```
+
+Details — the exact endpoints faked, the `{"responseId","response"}` envelope the
+Go client requires, the `\n\n` SSE framing trap, tool forwarding, quota model
+and the `gemini-4-neon/carbon` verdict — are in **[bypass/README.md](bypass/README.md)**.
+
 ## Prerequisites
 
 - **Hermes Agent** installed (https://github.com/NousResearch/hermes-agent).

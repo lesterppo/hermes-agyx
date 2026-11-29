@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# agy launcher — routes the Antigravity CLI through the local mitmproxy bypass
+# (region eligibility gate defeated, inference served by the public Gemini API
+# key in ~/.hermes/.env).
+#
+#   agy -p "..."          -> bypassed CLI (current agy binary)
+#   agy-direct            -> unbypassed binary (real OAuth path, region-blocked)
+#
+# Toggle: AGY_NO_BYPASS=1 agy ... runs the binary directly.
+set -uo pipefail
+
+BIN="${HOME}/.local/bin/agy.real"
+PROXY_PORT=8085
+CA_CERT="${HOME}/.mitmproxy/mitmproxy-ca-cert.pem"
+SCRIPT="${HOME}/.hermes/scripts/agy_bypass.py"
+SERVICE="agy-bypass-proxy"
+LOG="${HOME}/.hermes/logs/agy-bypass.log"
+mkdir -p "$(dirname "$LOG")"
+
+if [[ "${AGY_NO_BYPASS:-0}" == "1" ]]; then
+    exec "$BIN" "$@"
+fi
+
+port_open() { (exec 3<>/dev/tcp/127.0.0.1/"$PROXY_PORT") 2>/dev/null; }
+
+if ! port_open; then
+    systemctl --user start "$SERVICE" >/dev/null 2>&1 || true
+    for _ in $(seq 1 20); do
+        port_open && break
+        sleep 0.5
+    done
+fi
+
+if ! port_open; then
+    {
+        echo "[$(date -Is)] ERROR: proxy on 127.0.0.1:${PROXY_PORT} is not listening."
+        echo "  service: $(systemctl --user is-active "$SERVICE" 2>&1)"
+        systemctl --user status "$SERVICE" --no-pager -n 8 2>&1 | sed 's/^/  /'
+        echo "  hint: mitmproxy env broken after a python upgrade ->"
+        echo "        pipx reinstall mitmproxy"
+        echo "        systemctl --user restart $SERVICE"
+    } >&2
+    exit 3
+fi
+
+if [[ ! -f "$CA_CERT" ]]; then
+    echo "ERROR: mitmproxy CA missing at $CA_CERT (start mitmdump once to generate it)." >&2
+    exit 3
+fi
+
+# Remember the caller's cwd so relative <FILE:..>/<IMG:..> markers resolve.
+printf '%s\n' "$PWD" > "${HOME}/.hermes/scripts/.agy_client_cwd" 2>/dev/null || true
+
+# Keep a lightweight breadcrumb of bypass traffic (service journal also works).
+export HTTPS_PROXY="http://127.0.0.1:${PROXY_PORT}"
+export HTTP_PROXY="http://127.0.0.1:${PROXY_PORT}"
+export https_proxy="$HTTPS_PROXY"
+export http_proxy="$HTTP_PROXY"
+export SSL_CERT_FILE="$CA_CERT"
+export NO_PROXY="localhost,127.0.0.1"
+export no_proxy="$NO_PROXY"
+
+exec "$BIN" "$@"

@@ -28,3 +28,9 @@ jobs:
           HERMES_HOME: /tmp/hermes-agyx-ci-home
           GEMINI_API_KEY: ""
         run: pytest -q
+      - name: Syntax-check bypass assets
+        # Static only: compile the addon/harness and lint the shell wrappers.
+        run: |
+          python -m py_compile bypass/agy_bypass.py bypass/agy-capability-tests.py
+          bash -n bypass/agy
+          bash -n bypass/agy-bypass-selftest.sh

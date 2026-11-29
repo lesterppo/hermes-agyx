@@ -22,6 +22,15 @@ cp -r hermes-agyx/agyx_plugin ~/.hermes/plugins/agyx_plugin
 2. **Proxy bypass** (for geo-blocked regions): see `skills/agy-bypass/references/bypass-setup.md`.
 3. Optional fallback: `GEMINI_API_KEY` env var (used only when agy is absent).
 
+## Region bypass (when agy refuses to start)
+
+If `agy -p` fails with *"not eligible for Antigravity … not available in your
+location"*, the CLI needs `bypass/agy_bypass.py` (mitmproxy addon) + the
+`bypass/agy` wrapper + a `GEMINI_API_KEY`. Full runbook: `bypass/README.md`.
+Verify with `bash bypass/agy-bypass-selftest.sh` (6 checks) and
+`python3 bypass/agy-capability-tests.py` (10 agentic/file-I/O cases).
+Headless tool use also needs `--dangerously-skip-permissions`.
+
 ## Key files
 
 | Path | Purpose |
